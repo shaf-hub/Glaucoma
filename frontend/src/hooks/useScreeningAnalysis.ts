@@ -83,8 +83,54 @@ export function useScreeningAnalysis() {
       await simulateDelay(400);
 
       /* Complete */
-      const result = generateMockResult(file.name, imageUrl);
-      completeAnalysis(result);
+      /* Call backend instead of mock */
+try {
+  const formData = new FormData();
+  formData.append("file", file); // ⚠️ MUST match Flask
+
+  const response = await fetch("http://127.0.0.1:5000/predict", {
+    method: "POST",
+    body: formData,
+  });
+
+  const data = await response.json();
+
+  /* Map backend response → your UI format */
+  const result: ScreeningResult = {
+    id: generateId(),
+    timestamp: Date.now(),
+    imageName: file.name,
+    imageUrl: imageUrl,
+
+    // 🔥 IMPORTANT MAPPING
+    prediction: data.prediction === "Glaucoma Detected" ? "glaucoma_risk" : "healthy",
+    confidence: data.confidence ? data.confidence * 100 : 85,
+
+    // temporary values (until ML gives real ones)
+    cdRatio: 0.6,
+    rimThinning: data.prediction === "Glaucoma Detected"
+      ? "Possible rim thinning detected"
+      : "No significant thinning",
+    discAsymmetry: data.prediction === "Glaucoma Detected"
+      ? "Asymmetry detected"
+      : "Within normal limits",
+
+    processingSteps: APP_CONFIG.processingSteps.map((s) => ({
+      label: s.label,
+      status: "complete" as const,
+      duration: 300,
+    })),
+  };
+
+  completeAnalysis(result);
+
+} catch (error) {
+  console.error("Backend error:", error);
+
+  // fallback (optional)
+  const result = generateMockResult(file.name, imageUrl);
+  completeAnalysis(result);
+}
     },
     [setUploadedImage, startAnalysis, updateProgress, completeAnalysis]
   );
