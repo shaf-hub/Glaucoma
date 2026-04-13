@@ -1,0 +1,5 @@
+tensorflow==2.15
+flask
+pillow
+numpy
+flask-cors
